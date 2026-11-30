@@ -1,0 +1,4 @@
+interface:
+  display_name: "teach me"
+  short_description: "从问题出发梳理知识，生成可离线阅读、可切换详略的横版导图"
+  default_prompt: "使用 $teach-me，按问题、困难、分类、方法和结果生成横版 HTML 导图，默认显示简略版并在网页内切换详细版。简略版优先同屏呈现主线、关键分支和结论，详细版完整串联本章知识点并按统一标准解释，公式用 LaTeX 排版。"

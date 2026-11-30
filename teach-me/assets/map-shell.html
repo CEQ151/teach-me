@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从加速度求位置 · 知识导图</title>
+<style>/* KNOWLEDGE_MAP_MATH_CSS */</style>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #fff;
+    color: #171717;
+    font: 16px/1.55 "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .workspace { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; }
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px 24px;
+    padding: 22px 28px 18px;
+    border-bottom: 1px solid #d4d4d4;
+  }
+  h1 { margin: 0 0 4px; font-size: 26px; line-height: 1.35; }
+  h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.4; }
+  p { margin: 0; }
+  .context { font-size: 15px; color: #444; }
+  .controls { display: grid; justify-items: end; gap: 5px; }
+  .view-switch { display: flex; gap: 4px; padding: 3px; border: 1px solid #aaa; border-radius: 6px; }
+  .view-switch button {
+    border: 0;
+    border-radius: 3px;
+    padding: 5px 12px;
+    background: #fff;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+  }
+  .view-switch button[aria-pressed="true"] { background: #171717; color: #fff; }
+  .view-switch button:hover:not([aria-pressed="true"]) { background: #ededed; }
+  .view-switch button:focus-visible { outline: 2px solid #171717; outline-offset: 2px; }
+  .canvas { overflow: auto; min-width: 0; min-height: 0; overscroll-behavior: contain; }
+  .canvas:focus-visible { outline: 2px solid #171717; outline-offset: -2px; }
+  .graph {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-items: center;
+    padding: 28px;
+  }
+  .overview {
+    min-width: 1100px;
+    width: 100%;
+    max-width: 1580px;
+    margin-inline: auto;
+    grid-template-columns: .88fr .97fr .9fr minmax(200px, 1.12fr) minmax(240px, 1.27fr);
+    grid-template-rows: repeat(2, minmax(140px, auto));
+    gap: 26px 54px;
+    padding-block: 48px;
+  }
+  .detail {
+    width: max-content;
+    grid-template-columns: 225px 230px 180px 280px 300px 325px 285px;
+    grid-template-rows: auto repeat(2, minmax(148px, auto)) auto;
+    gap: 38px 48px;
+  }
+  .node {
+    grid-column: var(--col);
+    grid-row: var(--row);
+    min-width: 0;
+    border: 1px solid #171717;
+    border-radius: 4px;
+    padding: 14px 15px;
+    background: #fff;
+    overflow-wrap: anywhere;
+  }
+  .node p + p, .node .math.display + p { margin-top: 6px; }
+  .node.example { border-style: dashed; }
+  .math.display { margin: 8px 0; }
+  .math.display:last-child { margin-bottom: 0; }
+  .katex-display { margin: 0; }
+  .wires { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; }
+  .edge-label { font: 14px "PingFang SC", "Microsoft YaHei", sans-serif; text-anchor: middle; fill: #171717; }
+  @media print {
+    @page { size: A3 landscape; margin: 12mm; }
+    .workspace { display: block; height: auto; }
+    .header { padding-inline: 0; }
+    .controls { display: none; }
+    .canvas { overflow: visible; }
+    .graph { break-inside: avoid; }
+    .detail { zoom: .66; }
+  }
+</style>
+</head>
+<body>
+<main class="workspace">
+  <header class="header">
+    <div>
+      <h1>从加速度求位置</h1>
+      <p class="context">一维运动 · 自拟教学示例 · 从 <span class="math" data-tex="t=0"></span> 起，已知连续加速度 <span class="math" data-tex="a(t)"></span>、初速度 <span class="math" data-tex="v_0"></span> 和初位置 <span class="math" data-tex="x_0"></span></p>
+    </div>
+    <div class="controls">
+      <div class="view-switch" role="group" aria-label="阅读模式">
+        <button type="button" id="brief-button" aria-controls="brief-map" aria-pressed="true">简略版</button>
+        <button type="button" id="detail-button" aria-controls="detail-map" aria-pressed="false">详细版</button>
+      </div>
+      <p class="context" id="scroll-hint">画布支持横向和纵向滚动</p>
+    </div>
+  </header>
+
+  <!-- Keep DOM reading order logical. Use --col and --row to place nodes on the grid. -->
+  <div class="canvas" id="brief-map" role="region" aria-labelledby="brief-button" aria-describedby="scroll-hint" tabindex="0">
+    <section class="graph overview" aria-label="由问题到方法与结果">
+      <svg class="wires" aria-hidden="true">
+        <defs><marker id="brief-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#171717"/></marker></defs>
+        <g class="paths"></g><g class="labels"></g>
+      </svg>
+      <article class="node" id="brief-goal" style="--col:1;--row:1 / span 2">
+        <h2>从加速度求位置</h2>
+        <p>求任意时刻的位置函数 <span class="math" data-tex="x(t)"></span>。</p>
+      </article>
+      <article class="node" id="brief-bridge" style="--col:2;--row:1 / span 2">
+        <h2>先求速度，再求位置</h2>
+        <p>加速度是位置的二阶导数。积分两次，分别用两个初值。</p>
+      </article>
+      <article class="node" id="brief-decision" style="--col:3;--row:1 / span 2">
+        <h2>加速度是常量吗？</h2>
+        <p>判断能否把加速度当常数直接积分。</p>
+      </article>
+      <article class="node" id="brief-constant" style="--col:4;--row:1">
+        <h2>恒定加速度</h2>
+        <p>把 <span class="math" data-tex="a_0"></span> 当常数，积分得到速度和位置。</p>
+        <div class="math display" data-tex="x=x_0+v_0t+\tfrac12a_0t^2"></div>
+      </article>
+      <article class="node" id="brief-variable" style="--col:4;--row:2">
+        <h2>变加速度</h2>
+        <p>先对 <span class="math" data-tex="a(t)"></span> 积分求速度，再对速度积分求位置。</p>
+      </article>
+      <article class="node" id="brief-result" style="--col:5;--row:1 / span 2">
+        <h2>得到位置函数</h2>
+        <p>两种情况都满足同一积分公式。检查初位置、初速度和二阶导数。</p>
+        <div class="math display" data-tex="\begin{aligned}x(t)={}&x_0+v_0t\\&+\int_0^t(t-s)a(s)\,ds\end{aligned}"></div>
+      </article>
+      <!-- Edges are local to this .graph. Keep node and SVG marker IDs unique across both views.
+           Defaults: right → left, hvh. Override fromPort/toPort with [side, fraction],
+           where side is top, bottom, left or right. Other bends: vhv, hv, vh, straight.
+           bendAt moves the middle segment; labelOffset = [dx, dy] in CSS pixels. -->
+      <script class="graph-edges" type="application/json">[
+        {"from":"brief-goal","to":"brief-bridge"},
+        {"from":"brief-bridge","to":"brief-decision"},
+        {"from":"brief-decision","to":"brief-constant","fromPort":["right",0.28],"label":"是"},
+        {"from":"brief-decision","to":"brief-variable","fromPort":["right",0.72],"label":"否"},
+        {"from":"brief-constant","to":"brief-result","toPort":["left",0.28]},
+        {"from":"brief-variable","to":"brief-result","toPort":["left",0.72]}
+      ]</script>
+    </section>
+  </div>
+
+  <div class="canvas" id="detail-map" role="region" aria-labelledby="detail-button" aria-describedby="scroll-hint" tabindex="0" hidden>
+    <section class="graph detail" aria-label="两条积分路线、例子和结果检查">
+      <svg class="wires" aria-hidden="true">
+        <defs><marker id="detail-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#171717"/></marker></defs>
+        <g class="paths"></g><g class="labels"></g>
+      </svg>
+      <article class="node" id="detail-goal" style="--col:1;--row:2 / span 2">
+        <h2>从加速度求位置</h2>
+        <p>找出同时满足运动关系和两个初值的位置函数。</p>
+        <div class="math display" data-tex="x''(t)=a(t)"></div>
+        <div class="math display" data-tex="x(0)=x_0,\quad x'(0)=v_0"></div>
+      </article>
+      <article class="node" id="detail-bridge" style="--col:2;--row:2 / span 2">
+        <h2>先求速度，再求位置</h2>
+        <div class="math display" data-tex="a(t)=v'(t)=x''(t)"></div>
+        <p>积分一次得到速度，用初速度确定常数。再积分一次得到位置，用初位置确定常数。</p>
+      </article>
+      <article class="node" id="detail-decision" style="--col:3;--row:2 / span 2">
+        <h2>加速度是常量吗？</h2>
+        <p>计算可以简化的条件是整个时间区间内 <span class="math" data-tex="a(t)=a_0"></span>。</p>
+      </article>
+      <article class="node" id="detail-constant" style="--col:4;--row:2">
+        <h2>恒定加速度 · 求速度</h2>
+        <p>对常数 <span class="math" data-tex="a_0"></span> 积分，从初速度开始累加。</p>
+        <div class="math display" data-tex="v(t)=v_0+a_0t"></div>
+      </article>
+      <article class="node" id="detail-constant-position" style="--col:5;--row:2">
+        <h2>恒定加速度 · 求位置</h2>
+        <p>积分线性速度，再加初位置。</p>
+        <div class="math display" data-tex="x(t)=x_0+v_0t+\tfrac12a_0t^2"></div>
+      </article>
+      <article class="node example" id="detail-constant-example" style="--col:4;--row:1">
+        <h2>自拟例子 · 从静止起步</h2>
+        <p>从原点静止出发，加速度为 <span class="math" data-tex="2\,\mathrm{m/s^2}"></span>，<span class="math" data-tex="3\,\mathrm{s}"></span> 后得到</p>
+        <div class="math display" data-tex="v=6\,\mathrm{m/s},\quad x=9\,\mathrm{m}"></div>
+      </article>
+      <article class="node" id="detail-variable" style="--col:4;--row:3">
+        <h2>变加速度 · 求速度</h2>
+        <p>加速度随时间变化时，积分保留整个加速度函数。</p>
+        <div class="math display" data-tex="v(t)=v_0+\int_0^t a(s)\,ds"></div>
+      </article>
+      <article class="node" id="detail-variable-position" style="--col:5;--row:3">
+        <h2>变加速度 · 求位置</h2>
+        <div class="math display" data-tex="x(t)=x_0+\int_0^t v(s)\,ds"></div>
+        <p>积分计入整个区间的速度变化。恒定加速度公式仅适用于 <span class="math" data-tex="a(t)"></span> 在整个区间恒定的情况。</p>
+      </article>
+      <article class="node example" id="detail-variable-example" style="--col:5;--row:4">
+        <h2>自拟例子 · 加速度线性增长</h2>
+        <p>若 <span class="math" data-tex="a(t)=kt"></span>，其中 <span class="math" data-tex="k"></span> 为常数，则</p>
+        <div class="math display" data-tex="v(t)=v_0+\tfrac12kt^2"></div>
+        <div class="math display" data-tex="x(t)=x_0+v_0t+\tfrac16kt^3"></div>
+      </article>
+      <article class="node" id="detail-result" style="--col:6;--row:2 / span 2">
+        <h2>得到位置函数</h2>
+        <p>把速度代入位置积分。两条路线统一为</p>
+        <div class="math display" data-tex="x(t)=x_0+v_0t+\int_0^t(t-s)a(s)\,ds"></div>
+        <p>时刻 <span class="math" data-tex="s"></span> 的加速度带来的速度变化，会在剩余时间 <span class="math" data-tex="t-s"></span> 内影响位置。若 <span class="math" data-tex="a(s)=a_0"></span>，积分化为 <span class="math" data-tex="\tfrac12a_0t^2"></span>。</p>
+      </article>
+      <article class="node" id="detail-check" style="--col:7;--row:2 / span 2">
+        <h2>检查运动关系和初值</h2>
+        <p>代入起始时刻，核对位置与速度。再对位置求两次导数，核对给定加速度。</p>
+        <div class="math display" data-tex="x(0)=x_0,\quad x'(0)=v_0"></div>
+        <div class="math display" data-tex="x''(t)=a(t)"></div>
+      </article>
+      <script class="graph-edges" type="application/json">[
+        {"from":"detail-goal","to":"detail-bridge"},
+        {"from":"detail-bridge","to":"detail-decision"},
+        {"from":"detail-decision","to":"detail-constant","fromPort":["right",0.28],"label":"是"},
+        {"from":"detail-decision","to":"detail-variable","fromPort":["right",0.72],"label":"否"},
+        {"from":"detail-constant","to":"detail-constant-position"},
+        {"from":"detail-variable","to":"detail-variable-position"},
+        {"from":"detail-constant","to":"detail-constant-example","fromPort":["top",0.5],"toPort":["bottom",0.5],"bend":"straight"},
+        {"from":"detail-variable-position","to":"detail-variable-example","fromPort":["bottom",0.5],"toPort":["top",0.5],"bend":"straight"},
+        {"from":"detail-constant-position","to":"detail-result","toPort":["left",0.28]},
+        {"from":"detail-variable-position","to":"detail-result","toPort":["left",0.72]},
+        {"from":"detail-result","to":"detail-check"}
+      ]</script>
+    </section>
+  </div>
+</main>
+<script>
+(() => {
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+
+  function svgElement(tag, attributes) {
+    const element = document.createElementNS(svgNamespace, tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  }
+
+  function port(rect, [side, fraction]) {
+    const { x, y, width, height } = rect;
+    switch (side) {
+      case 'top': return [x + width * fraction, y];
+      case 'bottom': return [x + width * fraction, y + height];
+      case 'left': return [x, y + height * fraction];
+      case 'right': return [x + width, y + height * fraction];
+      default: throw new Error('Unknown port: ' + side);
+    }
+  }
+
+  function route(from, to, bend, fraction) {
+    const [ax, ay] = from;
+    const [bx, by] = to;
+    switch (bend) {
+      case 'hvh': {
+        const x = ax + (bx - ax) * fraction;
+        return [from, [x, ay], [x, by], to];
+      }
+      case 'vhv': {
+        const y = ay + (by - ay) * fraction;
+        return [from, [ax, y], [bx, y], to];
+      }
+      case 'hv': return [from, [bx, ay], to];
+      case 'vh': return [from, [ax, by], to];
+      case 'straight': return [from, to];
+      default: throw new Error('Unknown bend: ' + bend);
+    }
+  }
+
+  function drawLabel(labels, vertices, label, [dx, dy]) {
+    let start = vertices[0];
+    let end = vertices[vertices.length - 1];
+    let longest = 0;
+    for (let i = 1; i < vertices.length; i++) {
+      const [a, b] = [vertices[i - 1], vertices[i]];
+      const length = Math.abs(a[0] - b[0]);
+      if (a[1] === b[1] && length > longest) {
+        longest = length;
+        [start, end] = [a, b];
+      }
+    }
+    const x = (start[0] + end[0]) / 2 + dx;
+    const y = (start[1] + end[1]) / 2 + dy;
+    const text = svgElement('text', { x, y, class: 'edge-label' });
+    text.textContent = label;
+    labels.append(text);
+    const box = text.getBBox();
+    labels.insertBefore(svgElement('rect', {
+      x: box.x - 4, y: box.y - 1, width: box.width + 8, height: box.height + 2, fill: '#fff',
+    }), text);
+  }
+
+  function draw(graph) {
+    const svg = graph.querySelector('.wires');
+    const paths = svg.querySelector('.paths');
+    const labels = svg.querySelector('.labels');
+    const marker = svg.querySelector('marker').id;
+    const origin = graph.getBoundingClientRect();
+    if (!origin.width || !origin.height) return;
+
+    // Use local CSS pixels for routing, even when the graph is scrolled or printed.
+    const scaleX = origin.width / graph.clientWidth;
+    const scaleY = origin.height / graph.clientHeight;
+    const nodes = new Map();
+    for (const node of graph.querySelectorAll('.node[id]')) {
+      const rect = node.getBoundingClientRect();
+      nodes.set(node.id, {
+        x: (rect.left - origin.left) / scaleX, y: (rect.top - origin.top) / scaleY,
+        width: rect.width / scaleX, height: rect.height / scaleY,
+      });
+    }
+    const edges = JSON.parse(graph.querySelector('.graph-edges').textContent);
+    svg.setAttribute('viewBox', '0 0 ' + graph.clientWidth + ' ' + graph.clientHeight);
+    paths.replaceChildren();
+    labels.replaceChildren();
+
+    for (const edge of edges) {
+      const from = nodes.get(edge.from);
+      const to = nodes.get(edge.to);
+      if (!from || !to) throw new Error('Unknown node on edge: ' + edge.from + ' → ' + edge.to);
+      const vertices = route(
+        port(from, edge.fromPort ?? ['right', 0.5]),
+        port(to, edge.toPort ?? ['left', 0.5]),
+        edge.bend ?? 'hvh',
+        edge.bendAt ?? 0.5,
+      );
+      paths.append(svgElement('path', {
+        d: vertices.map(([x, y], i) => (i ? 'L' : 'M') + x + ',' + y).join(' '),
+        fill: 'none',
+        stroke: '#171717',
+        'stroke-width': 1.3,
+        'marker-end': 'url(#' + marker + ')',
+        class: 'connector',
+      }));
+      if (edge.label) drawLabel(labels, vertices, edge.label, edge.labelOffset ?? [0, -7]);
+    }
+  }
+
+  const buttons = [...document.querySelectorAll('.view-switch button')];
+  const positions = new Map();
+  let active = buttons.find(button => button.getAttribute('aria-pressed') === 'true');
+  let frame = 0;
+  const panel = button => document.getElementById(button.getAttribute('aria-controls'));
+
+  function drawVisible() {
+    for (const graph of panel(active).querySelectorAll('.graph')) draw(graph);
+  }
+
+  function scheduleDraw() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      drawVisible();
+    });
+  }
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      if (button === active) return;
+      const previous = panel(active);
+      positions.set(previous, { left: previous.scrollLeft, top: previous.scrollTop });
+      previous.hidden = true;
+      active.setAttribute('aria-pressed', 'false');
+      active = button;
+      active.setAttribute('aria-pressed', 'true');
+      const current = panel(active);
+      current.hidden = false;
+      if (positions.has(current)) current.scrollTo(positions.get(current));
+      scheduleDraw();
+    });
+  }
+
+  const observer = new ResizeObserver(scheduleDraw);
+  document.querySelectorAll('.graph, .graph .node').forEach(element => observer.observe(element));
+  document.fonts.ready.then(scheduleDraw);
+  document.fonts.addEventListener('loadingdone', scheduleDraw);
+  window.addEventListener('beforeprint', drawVisible);
+  window.addEventListener('afterprint', scheduleDraw);
+})();
+</script>
+</body>
+</html>
